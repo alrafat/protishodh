@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>প্রতিশোধ</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <meta name="theme-color" content="#c62828" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <style>
+    html, body { margin: 0; -webkit-touch-callout: none; overscroll-behavior: none; height: 100%; background: #0b0b10; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+    #game { width: 100vw; height: 100vh; }
+    #rotate { display: none; position: fixed; inset: 0; background: #0b0b10; color: #ffd54f; font-family: "Hind Siliguri", sans-serif; font-size: 26px; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 10; }
+    @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="rotate">ফোনটা আড়াআড়ি ঘুরিয়ে নাও ↻</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
