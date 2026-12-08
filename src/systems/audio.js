@@ -1,3 +1,4 @@
+import { settings, saveSettings } from './settings.js';
 // All sound is synthesized with the Web Audio API (no audio files needed).
 
 let ctx = null;
@@ -14,8 +15,8 @@ export function unlockAudio() {
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
-  musicBus = ctx.createGain(); musicBus.gain.value = 0.32; musicBus.connect(master);
-  sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(master);
+  musicBus = ctx.createGain(); musicBus.gain.value = 0.45 * settings.music; musicBus.connect(master);
+  sfxBus = ctx.createGain(); sfxBus.gain.value = settings.sfx; sfxBus.connect(master);
   if (musicMode) startLoop();
 }
 
@@ -25,6 +26,14 @@ export function toggleMute() {
   localStorage.setItem('protishodh-muted', muted ? '1' : '0');
   if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.05);
   return muted;
+}
+
+export function setVolume(kind, v) {
+  settings[kind] = Math.max(0, Math.min(1, v));
+  saveSettings();
+  if (!ctx) return;
+  if (kind === 'music') musicBus.gain.setTargetAtTime(0.45 * settings.music, ctx.currentTime, 0.05);
+  else sfxBus.gain.setTargetAtTime(settings.sfx, ctx.currentTime, 0.05);
 }
 
 function tone(freq, dur, { type = 'sine', vol = 0.3, at = 0, slide = 0, attack = 0.005, bus = sfxBus, filter } = {}) {
@@ -85,6 +94,10 @@ export const sfx = {
   crow: () => { noise(0.18, { vol: 0.12, freq: 900, q: 5 }); noise(0.18, { vol: 0.1, freq: 800, q: 5, at: 0.22 }); },
   pop: () => tone(600, 0.08, { vol: 0.15, slide: 500 }),
   tackle: () => { noise(0.3, { vol: 0.5, freq: 500 }); tone(90, 0.4, { vol: 0.6, slide: -40 }); },
+  shot: (v = 1) => { noise(0.12, { vol: 0.5 * v, freq: 1800, q: 0.7 }); tone(180, 0.12, { type: 'square', vol: 0.14 * v, slide: -120, filter: 1200 }); },
+  glass: () => { for (let i = 0; i < 4; i++) tone(2400 + Math.random() * 1600, 0.12, { type: 'triangle', vol: 0.08, at: i * 0.03 }); noise(0.15, { vol: 0.2, freq: 5000 }); },
+  door: () => { noise(0.2, { vol: 0.2, freq: 300, type: 'lowpass' }); tone(200, 0.15, { vol: 0.1, at: 0.1 }); },
+  snore: () => noise(0.9, { vol: 0.08, freq: 250, type: 'lowpass', slide: 150 }),
 };
 
 // ---------------------------------------------------------------- music

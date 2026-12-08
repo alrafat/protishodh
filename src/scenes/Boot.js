@@ -2,11 +2,13 @@ import Phaser from 'phaser';
 import { makeArt } from '../entities/art.js';
 import { paintAll } from '../art/index.js';
 import { initMissions } from '../systems/missions.js';
+import { fitCam, VW, VH, sp, R } from '../art/hd.js';
 
 export class Boot extends Phaser.Scene {
   constructor() { super('Boot'); }
 
   create() {
+    fitCam(this);
     initMissions();
     // Wait for the Bangla font before painting (signboards use it) or drawing any text.
     const go = () => {

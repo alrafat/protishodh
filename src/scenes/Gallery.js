@@ -25,7 +25,7 @@ export class Gallery extends Phaser.Scene {
     const z = parseFloat(params.get('zoom') || '1');
     const ox = parseFloat(params.get('x') || '0');
     const oy = parseFloat(params.get('y') || '0');
-    this.cameras.main.setZoom(z).centerOn(ox + 640 / z, oy + 360 / z);
+    this.cameras.main.setZoom(z * 1.5).centerOn(ox + 640 / z, oy + 360 / z);
     this.input.on('wheel', (p, o, dx, dy) => { this.cameras.main.scrollY += dy; });
     this.input.keyboard.on('keydown-DOWN', () => { this.cameras.main.scrollY += 300; });
     this.input.keyboard.on('keydown-UP', () => { this.cameras.main.scrollY -= 300; });

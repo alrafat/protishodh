@@ -1,4 +1,4 @@
-# প্রতিশোধ (Protishodh)
+# প্রতিশোধ · REVENGE
 
 A top-down 2D Bangla story game. Idea by Nuhan, made by Rafat & Nuhan with Claude.
 

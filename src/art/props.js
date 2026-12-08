@@ -73,9 +73,21 @@ export function makeProps(scene) {
     }
   });
 
-  canvasTex(scene, 'grasstuft', 30, 20, (ctx) => {
-    ctx.strokeStyle = '#3f7d27'; ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(5 + i * 4, 19); ctx.quadraticCurveTo(4 + i * 4, 8, 1 + i * 5, 2 + (i % 2) * 4); ctx.stroke(); }
+  canvasTex(scene, 'grasstuft', 34, 30, (ctx) => {
+    // soft dark base so the tuft sits in the lawn
+    const g = ctx.createRadialGradient(17, 27, 1, 17, 27, 14);
+    g.addColorStop(0, 'rgba(30,60,20,0.35)'); g.addColorStop(1, 'rgba(30,60,20,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 18, 34, 12);
+    // blades: back ones darker, front ones lighter (depth), each a thin tapered leaf
+    const blade = (x, lean, h, col) => {
+      ctx.beginPath(); ctx.moveTo(x - 1.6, 28); ctx.quadraticCurveTo(x + lean * 0.3, 28 - h * 0.6, x + lean, 28 - h);
+      ctx.quadraticCurveTo(x + lean * 0.35 + 1, 28 - h * 0.55, x + 1.6, 28); ctx.closePath();
+      ctx.fillStyle = col; ctx.fill();
+    };
+    [[8, -6, 18], [13, -3, 24], [18, 2, 26], [23, 5, 20], [27, 7, 15]].forEach(([x, l, h]) => blade(x, l, h, '#2f6b1f'));
+    [[10, -4, 16], [15, 0, 21], [20, 4, 19], [25, 3, 13]].forEach(([x, l, h]) => blade(x, l, h, '#4f9a2f'));
+    [[12, -2, 12], [17, 1, 15], [22, 3, 11]].forEach(([x, l, h]) => blade(x, l, h, '#7cc24a'));
+    ctx.fillStyle = 'rgba(255,255,220,0.5)'; ctx.fillRect(17.5, 4, 1.2, 3); // a seed head catching light
   });
 
   // ---------------- street furniture

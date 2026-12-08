@@ -1,12 +1,14 @@
-import { OUT, canvasTex, shade, rgba, ell, rr, poly, line, vgrad, hgrad, rng, text } from './util.js';
+import { tr } from '../i18n.js';
+import { OUT, canvasTex, shade, rgba, ell, rr, poly, line, vgrad, hgrad, rng, text , FONT_BN } from './util.js';
 
 // Buildings in 3/4 top-down view: roof seen from above, front wall facing the camera.
 // Each painter returns light spots (for night) in canvas coordinates.
 
 export const OV = 16;   // roof overhang
 export const TOP = 70;  // extra room above the roof (tanks, domes, signs)
+const NO_SIDE = new Set(['stall', 'busstop', 'stands', 'launch', 'kiln', 'shack', 'shed']);
 
-function plaster(ctx, x, y, w, h, col, seed) {
+export function plaster(ctx, x, y, w, h, col, seed) {
   const R = rng(seed);
   ctx.fillStyle = vgrad(ctx, y, y + h, [shade(col, 0.12), col, shade(col, -0.12)]);
   ctx.fillRect(x, y, w, h);
@@ -30,7 +32,7 @@ function plaster(ctx, x, y, w, h, col, seed) {
   }
 }
 
-function bricks(ctx, x, y, w, h, seed, base = '#a0442c') {
+export function bricks(ctx, x, y, w, h, seed, base = '#a0442c') {
   const R = rng(seed);
   ctx.fillStyle = '#c9b6a1'; ctx.fillRect(x, y, w, h);
   for (let row = 0, yy = y; yy < y + h; row++, yy += 8) {
@@ -43,7 +45,7 @@ function bricks(ctx, x, y, w, h, seed, base = '#a0442c') {
   ctx.fillRect(x, y + h - 16, w, 16);
 }
 
-function tinRoof(ctx, x, y, w, h, col, seed) {
+export function tinRoof(ctx, x, y, w, h, col, seed) {
   const R = rng(seed);
   ctx.fillStyle = vgrad(ctx, y, y + h, [shade(col, 0.15), col, shade(col, -0.2)]);
   ctx.fillRect(x, y, w, h);
@@ -61,7 +63,7 @@ function tinRoof(ctx, x, y, w, h, col, seed) {
   ctx.fillStyle = shade(col, -0.45); ctx.fillRect(x, y + h - 5, w, 5); // front edge thickness
 }
 
-function flatRoof(ctx, x, y, w, h, col, seed) {
+export function flatRoof(ctx, x, y, w, h, col, seed) {
   const R = rng(seed);
   ctx.fillStyle = col; ctx.fillRect(x, y, w, h);
   for (let i = 0; i < 12; i++) {
@@ -73,7 +75,7 @@ function flatRoof(ctx, x, y, w, h, col, seed) {
   ctx.fillStyle = shade(col, -0.35); ctx.fillRect(x, y + h - 6, w, 6);
 }
 
-function waterTank(ctx, x, y) {
+export function waterTank(ctx, x, y) {
   // the black plastic water tank seen on every Bangladeshi rooftop
   rr(ctx, x - 4, y + 26, 44, 8, 2, '#8a8a8a');
   rr(ctx, x, y + 4, 36, 28, 6, hgrad(ctx, x, x + 36, ['#4a4a52', '#1f1f25', '#111']));
@@ -82,7 +84,7 @@ function waterTank(ctx, x, y) {
   ell(ctx, x + 18, y + 3, 5, 2, '#444', OUT, 1.2);
 }
 
-function windowGrill(ctx, x, y, w, h, frame = '#5d4037', lights, lit = true) {
+export function windowGrill(ctx, x, y, w, h, frame = '#5d4037', lights, lit = true) {
   rr(ctx, x - 3, y - 3, w + 6, h + 6, 2, frame);
   ctx.fillStyle = vgrad(ctx, y, y + h, ['#2c3e50', '#1a2633']); ctx.fillRect(x, y, w, h);
   line(ctx, x + 3, y + h - 4, x + w * 0.6, y + 3, 'rgba(255,255,255,0.18)', 3);
@@ -94,7 +96,7 @@ function windowGrill(ctx, x, y, w, h, frame = '#5d4037', lights, lit = true) {
   if (lit && lights) lights.push({ x: x + w / 2, y: y + h / 2, r: 70, win: true, w, h, wx: x, wy: y });
 }
 
-function door(ctx, x, y, w, h, col = '#6d4c41') {
+export function door(ctx, x, y, w, h, col = '#6d4c41') {
   rr(ctx, x - 3, y - 3, w + 6, h + 3, 2, shade(col, -0.3));
   ctx.fillStyle = hgrad(ctx, x, x + w, [shade(col, 0.15), col]); ctx.fillRect(x, y, w, h);
   line(ctx, x + w / 2, y, x + w / 2, y + h, OUT, 1.5);
@@ -103,7 +105,7 @@ function door(ctx, x, y, w, h, col = '#6d4c41') {
   ell(ctx, x + w / 2 - 4, y + h / 2 + 4, 1.8, 1.8, '#ffd54f', null);
 }
 
-function shutter(ctx, x, y, w, h, openFrac, inside) {
+export function shutter(ctx, x, y, w, h, openFrac, inside) {
   ctx.fillStyle = '#1a1512'; ctx.fillRect(x, y, w, h);
   if (inside) inside(x, y, w, h);
   const sh = h * (1 - openFrac);
@@ -113,14 +115,18 @@ function shutter(ctx, x, y, w, h, openFrac, inside) {
   ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
 }
 
-function sign(ctx, cx, cy, w, h, bg, fg, str, size, accent) {
+export function sign(ctx, cx, cy, w, h, bg, fg, str, size, accent) {
+  if (!str) return;
+  ctx.font = `700 ${size}px ${FONT_BN}`;
+  const tw = ctx.measureText(str).width + 26;
+  if (tw > w) { if (tw > w * 1.5) size = Math.max(11, Math.floor(size * (w * 1.5) / tw)); w = Math.min(tw, w * 1.5); }
   rr(ctx, cx - w / 2 + 3, cy - h / 2 + 4, w, h, 5, 'rgba(0,0,0,0.3)', null);
   rr(ctx, cx - w / 2, cy - h / 2, w, h, 5, vgrad(ctx, cy - h / 2, cy + h / 2, [shade(bg, 0.15), bg, shade(bg, -0.15)]), OUT, 2.5);
   if (accent) { ctx.fillStyle = accent; ctx.fillRect(cx - w / 2 + 4, cy + h / 2 - 7, w - 8, 3); }
   text(ctx, str, cx, cy + 1, size, fg, { stroke: shade(bg, -0.55), strokeW: 3 });
 }
 
-function awning(ctx, x, y, w, c1, c2) {
+export function awning(ctx, x, y, w, c1, c2) {
   const n = Math.max(4, Math.round(w / 22));
   const sw = w / n;
   for (let i = 0; i < n; i++) {
@@ -137,14 +143,14 @@ function awning(ctx, x, y, w, c1, c2) {
   ctx.stroke();
 }
 
-function bulb(ctx, x, y, lights) {
+export function bulb(ctx, x, y, lights) {
   line(ctx, x, y - 10, x, y - 2, '#222', 1.5);
   ell(ctx, x, y + 2, 4, 5, '#fff6c2', OUT, 1.2);
   lights.push({ x, y: y + 2, r: 110, warm: true });
 }
 
 // --------------------------------------------------------------- per-style painters
-const PAINT = {
+export const PAINT = {
   stall(ctx, b, L) {
     const { wx, wy, w, wallH, roofY, roofH } = L;
     tinRoof(ctx, wx - 8, roofY, w + 16, roofH, b.roof, b.id);
@@ -170,11 +176,13 @@ const PAINT = {
     if (b.kind === 'pharmacy') {
       for (let k = 0; k < 10; k++) rr(ctx, wx + 14 + (k % 5) * 30, wy + 18 + Math.floor(k / 5) * 18, 22, 10, 2, ['#fff', '#b3e5fc', '#c8e6c9'][k % 3], OUT, 1);
     }
+    if (b.closed) shutter(ctx, wx + 6, wy + 8, w - 12, wallH - 12, 0, null);
     awning(ctx, wx - 4, wy - 2, w + 8, b.awning || '#d32f2f', '#fafafa');
+    if (b.closed) { text(ctx, b.closedText || '', wx + w / 2, wy + wallH / 2, 20, '#c62828', { stroke: '#fff', strokeW: 4 }); return; }
     // counter
     rr(ctx, wx - 2, wy + wallH - 26, w + 4, 26, 3, hgrad(ctx, wx, wx + w, ['#a1887f', '#795548', '#5d4037']));
     line(ctx, wx, wy + wallH - 20, wx + w, wy + wallH - 20, 'rgba(255,255,255,0.15)', 2);
-    if (b.sign) sign(ctx, wx + w / 2, roofY + 4, Math.min(w + 10, b.sign.length * 15 + 40), 30, b.signBg || '#1565c0', '#fff', b.sign, 17, '#ffd54f');
+    if (b.sign) sign(ctx, wx + w / 2, roofY + 4, w - 10, 30, b.signBg || '#1565c0', '#fff', b.sign, 17, '#ffd54f');
     bulb(ctx, wx + w / 2, wy + 22, L.lights);
   },
 
@@ -311,6 +319,44 @@ const PAINT = {
     ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.strokeRect(wx, wy, w, wallH);
   },
 
+  garage(ctx, b, L) {
+    const { wx, wy, w, wallH, roofY, roofH } = L;
+    tinRoof(ctx, wx - 10, roofY, w + 20, roofH, '#546e7a', b.id);
+    bricks(ctx, wx, wy, w, wallH, b.id, '#8d6e63');
+    // big open bay with a bike and tyres inside
+    const bx = wx + 20; const bw = w * 0.62; const by = wy + 26;
+    ctx.fillStyle = vgrad(ctx, by, wy + wallH, ['#1e1a17', '#3a312a']); ctx.fillRect(bx, by, bw, wallH - 26);
+    for (let i = 0; i < 3; i++) { ell(ctx, bx + 24 + i * 26, wy + wallH - 16, 13, 13, '#222', OUT, 2); ell(ctx, bx + 24 + i * 26, wy + wallH - 16, 6, 6, '#555', null); }
+    rr(ctx, bx + bw - 90, wy + wallH - 44, 70, 10, 3, '#c62828'); // bike tank
+    ell(ctx, bx + bw - 86, wy + wallH - 22, 14, 14, '#222', OUT, 2); ell(ctx, bx + bw - 26, wy + wallH - 22, 14, 14, '#222', OUT, 2);
+    rr(ctx, bx + 4, by + 6, bw - 8, 6, 2, '#ffb300');
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.strokeRect(bx, by, bw, wallH - 26);
+    // office door + oil drums
+    door(ctx, wx + w - 70, wy + wallH - 56, 38, 56, '#37474f');
+    rr(ctx, wx + w - 26, wy + wallH - 32, 18, 32, 4, '#1565c0'); rr(ctx, wx + w - 26, wy + wallH - 26, 18, 4, 0, '#0d47a1', null);
+    sign(ctx, wx + w / 2, wy + 12, w - 60, 28, '#ffb300', '#1a1a1a', b.sign, 17, '#c62828');
+    L.lights.push({ x: bx + bw / 2, y: by + 30, r: 110, warm: true });
+  },
+
+  godown(ctx, b, L) {
+    const { wx, wy, w, wallH, roofY, roofH } = L;
+    // curved corrugated roof
+    ctx.fillStyle = vgrad(ctx, roofY, roofY + roofH, ['#9aa3ad', '#5f6870']);
+    ctx.beginPath(); ctx.moveTo(wx - 10, roofY + roofH); ctx.quadraticCurveTo(wx + w / 2, roofY - roofH * 0.5, wx + w + 10, roofY + roofH); ctx.closePath(); ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = OUT; ctx.stroke();
+    for (let x = wx; x < wx + w; x += 12) line(ctx, x, roofY + roofH, x + (x - wx - w / 2) * 0.1, roofY + roofH * 0.25, 'rgba(0,0,0,0.18)', 2);
+    ctx.fillStyle = vgrad(ctx, wy, wy + wallH, ['#b0a48f', '#7d7262']); ctx.fillRect(wx, wy, w, wallH);
+    const R = rng(b.id);
+    for (let i = 0; i < 18; i++) { ctx.fillStyle = rgba('#3e2723', 0.12 + R() * 0.15); ctx.fillRect(wx + R() * w, wy + R() * wallH, 10 + R() * 30, 3 + R() * 8); }
+    shutter(ctx, wx + w / 2 - 60, wy + 30, 120, wallH - 30, 0.15, (sx, sy, sw2, sh) => { ctx.fillStyle = '#120d0a'; ctx.fillRect(sx, sy, sw2, sh); });
+    windowGrill(ctx, wx + 18, wy + 22, 34, 20, '#4e342e', L.lights, false);
+    windowGrill(ctx, wx + w - 52, wy + 22, 34, 20, '#4e342e', L.lights, false);
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.strokeRect(wx, wy, w, wallH);
+    // red paint mark (the gang's sign) - only on the gang's own godowns
+    if (!b.gen) { ctx.strokeStyle = '#c62828'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(wx + 24, wy + wallH - 30); ctx.lineTo(wx + 44, wy + wallH - 60); ctx.lineTo(wx + 60, wy + wallH - 28); ctx.stroke(); }
+    if (b.sign) sign(ctx, wx + w / 2, wy + 12, 120, 26, '#3e2723', '#ffcc80', b.sign, 16);
+  },
+
   busstop(ctx, b, L) {
     const { wx, wy, w, wallH, roofY, roofH } = L;
     [wx + 8, wx + w - 14].forEach((x) => rr(ctx, x, roofY + roofH - 4, 6, wallH + 4, 2, '#607d8b'));
@@ -322,7 +368,8 @@ const PAINT = {
 };
 
 // Paint one building texture; returns placement info.
-export function paintBuilding(scene, b) {
+export function paintBuilding(scene, b0) {
+  const b = { ...b0, sign: b0.sign ? tr(b0.sign) : b0.sign, closedText: b0.closed ? tr(b0.closedText) : '' };
   const W = b.w + OV * 2;
   const H = TOP + b.roofH + b.wallH + 14;
   const L = { wx: OV, roofY: TOP, roofH: b.roofH, wy: TOP + b.roofH, wallH: b.wallH, w: b.w, lights: [] };
@@ -332,6 +379,16 @@ export function paintBuilding(scene, b) {
     const g = ctx.createLinearGradient(0, H - 14, 0, H);
     g.addColorStop(0, 'rgba(10,8,20,0.45)'); g.addColorStop(1, 'rgba(10,8,20,0)');
     ctx.fillStyle = g; ctx.fillRect(OV - 6, H - 14, b.w + 18, 14);
+    // 2.5D: the building's right-hand side wall, seen at a slant (drawn first, the front + roof go over it)
+    if (!NO_SIDE.has(b.style)) {
+      const x0 = OV + b.w - 2; const sw = OV - 4; const top = L.wy + 2; const bot = H - 14;
+      const col = b.wall || '#cfc6b8';
+      ctx.beginPath(); ctx.moveTo(x0, top); ctx.lineTo(x0 + sw, top - 7); ctx.lineTo(x0 + sw, bot - 7); ctx.lineTo(x0, bot); ctx.closePath();
+      ctx.fillStyle = vgrad(ctx, top, bot, [shade(col, -0.32), shade(col, -0.45)]); ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
+      // a narrow window slit on tall side walls
+      if (b.wallH > 140) for (let y = top + 30; y < bot - 40; y += 56) { ctx.fillStyle = rgba('#0d1b2a', 0.55); ctx.fillRect(x0 + 3, y - 3, sw - 6, 22); }
+    }
     PAINT[b.style](ctx, b, L);
   });
   // canvas -> world: image top-left is at (b.x - OV, b.y - (TOP + roofH + wallH))

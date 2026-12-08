@@ -1,6 +1,8 @@
 // Painting helpers. All game art is painted at runtime with the Canvas 2D API
 // (gradients, outlines, soft shadows) and turned into Phaser textures.
 
+import { R, makeHD } from './hd.js';
+
 export const OUT = '#1e1a2b'; // outline ink
 export const FONT_BN = '"Hind Siliguri", sans-serif';
 
@@ -12,10 +14,12 @@ export function canvasTex(scene, key, w, h, draw) {
     tex.getContext().setTransform(1, 0, 0, 1, 0, 0);
     tex.getContext().clearRect(0, 0, tex.width, tex.height);
   } else {
-    tex = scene.textures.createCanvas(key, Math.ceil(w), Math.ceil(h));
+    tex = scene.textures.createCanvas(key, Math.ceil(w * R), Math.ceil(h * R));
+    makeHD(tex, w, h);
   }
   const ctx = tex.getContext();
   ctx.save();
+  ctx.scale(R, R); // paint in logical units, R× pixels
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   draw(ctx, w, h, tex);

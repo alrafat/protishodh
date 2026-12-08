@@ -8,17 +8,23 @@ import { Town } from './scenes/Town.js';
 import { HUD } from './scenes/HUD.js';
 import { UI } from './scenes/UI.js';
 import { Gallery } from './scenes/Gallery.js';
+import { CreatePlayer } from './scenes/CreatePlayer.js';
+import { Home } from './scenes/Home.js';
+import { R, VW, VH, patchFrames } from './art/hd.js';
+
+patchFrames();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: 1280,
-  height: 720,
+  width: VW * R,
+  height: VH * R,
   backgroundColor: '#0b0b10',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { debug: false } },
   input: { activePointers: 3 },
-  scene: [Boot, Menu, Story, Town, HUD, UI, Gallery],
+  dom: { createContainer: true },
+  scene: [Boot, Menu, CreatePlayer, Story, Town, Home, HUD, UI, Gallery],
 });
 
 if (import.meta.env.DEV) import("./dev.js").then((m) => m.installDev(game));

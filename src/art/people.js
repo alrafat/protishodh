@@ -4,6 +4,7 @@ import { OUT, canvasTex, shade, rgba, ell, rr, poly, line, hgrad, softShadow } f
 export const FW = 64;
 export const FH = 92;
 const GROUND = 86;
+let BLINK = false; // set while painting the blink frames
 
 // ---------------------------------------------------------------- patterns
 const patCache = new Map();
@@ -167,15 +168,25 @@ function drawFace(ctx, c, hx, hy) {
     for (const s of [-1, 1]) {
       const ex = hx + s * 6.3;
       const ey = hy + 2;
-      ell(ctx, ex, ey, 3.3, 4.2, '#ffffff', OUT, 1.4);
-      ell(ctx, ex + 0.3, ey + 0.8, 2.1, 2.7, c.eye || '#2a1a10', null);
-      ell(ctx, ex + 1, ey - 0.4, 0.95, 0.95, '#ffffff', null);
+      if (BLINK) {
+        ctx.lineWidth = 1.6; ctx.strokeStyle = OUT;
+        ctx.beginPath(); ctx.moveTo(ex - 3.2, ey + 0.5); ctx.quadraticCurveTo(ex, ey + 2.6, ex + 3.2, ey + 0.5); ctx.stroke();
+      } else {
+        ell(ctx, ex, ey, 3.3, 4.2, '#ffffff', OUT, 1.4);
+        ell(ctx, ex + 0.3, ey + 0.8, 2.1, 2.7, c.eye || '#2a1a10', null);
+        ell(ctx, ex + 0.3, ey + 1.1, 1.1, 1.5, '#0b0705', null);                  // pupil
+        ell(ctx, ex + 1, ey - 0.4, 0.95, 0.95, '#ffffff', null);
+        ell(ctx, ex - 0.9, ey + 2.3, 0.5, 0.5, 'rgba(255,255,255,0.8)', null);  // small second sparkle
+        line(ctx, ex - 3.1, ey - 2.6, ex + 3.1, ey - 2.9, rgba(OUT, 0.55), 1.2); // upper lid line
+      }
       const browY = ey - 7;
       if (c.mood === 'angry' || c.mood === 'determined') {
         const tilt = c.mood === 'angry' ? 3 : 1.6;
         line(ctx, ex - 3.5 * s, browY - tilt, ex + 3 * s, browY + tilt * 0.6, shade(c.hair === '#fbfbf5' ? '#888' : c.hair, -0.2), 2.2);
-      } else if (c.hairStyle === 'bald' || c.hairStyle === 'long' || c.hairStyle === 'bun' || c.tupi) {
-        line(ctx, ex - 3, browY, ex + 3, browY - 0.6, shade(c.hair, -0.3), 1.8);
+      } else {
+        // soft eyebrows on everyone (a little arch)
+        ctx.lineWidth = 1.8; ctx.strokeStyle = shade(c.hair === '#fbfbf5' ? '#9a9a9a' : c.hair, -0.25);
+        ctx.beginPath(); ctx.moveTo(ex - 3.2 * s, browY + 0.6); ctx.quadraticCurveTo(ex, browY - 1.4, ex + 3.2 * s, browY + 0.2); ctx.stroke();
       }
     }
     if (c.glasses) {
@@ -213,6 +224,8 @@ function drawFace(ctx, c, hx, hy) {
   else { ctx.moveTo(hx - 2.8, my); ctx.quadraticCurveTo(hx, my + 1.8, hx + 2.8, my); }
   ctx.stroke();
 }
+
+function vgradBag(ctx, col) { const g = ctx.createLinearGradient(0, 36, 0, 58); g.addColorStop(0, shade(col, 0.15)); g.addColorStop(1, shade(col, -0.2)); return g; }
 
 // ---------------------------------------------------------------- body parts
 function legsFront(ctx, c, sw, sit) {
@@ -352,7 +365,10 @@ function drawFront(ctx, c, sw, back, sit) {
   if (c.hood) ell(ctx, hx, hy + 1, 20.5, 20, shade(c.shirt, -0.1));
   legsFront(ctx, c, sw, sit);
   if (back) gamcha(ctx, c, view);
+  if (c.bag && !back) { line(ctx, 22, 36, 24, 54, shade(c.bag, -0.2), 3); line(ctx, 42, 36, 40, 54, shade(c.bag, -0.2), 3); }
   torso(ctx, c, view, sit);
+  if (c.bag && back) { rr(ctx, 21, 36, 22, 22, 6, vgradBag(ctx, c.bag)); rr(ctx, 25, 46, 14, 7, 3, shade(c.bag, -0.25), OUT, 1.2); }
+  if (c.bag && !back) { line(ctx, 24, 36, 25, 54, c.bag, 2.4); line(ctx, 40, 36, 39, 54, c.bag, 2.4); }
   armsFront(ctx, c, sit ? 0 : sw, view);
   if (!back) gamcha(ctx, c, view);
   // head
@@ -361,7 +377,14 @@ function drawFront(ctx, c, sw, back, sit) {
   const g = ctx.createRadialGradient(hx - 5, hy - 7, 2, hx, hy, 20);
   g.addColorStop(0, shade(c.skin, 0.16));
   g.addColorStop(1, shade(c.skin, -0.14));
+  // soft shadow the head throws on the neck/collar
+  ell(ctx, hx, hy + 15, 10, 3.2, 'rgba(20,10,10,0.22)', null);
   ell(ctx, hx, hy, 16.8, 16.2, g);
+  // rim light from the sun (upper left)
+  ctx.save(); ctx.beginPath(); ctx.ellipse(hx, hy, 16.8, 16.2, 0, 0, Math.PI * 2); ctx.clip();
+  ctx.lineWidth = 2.4; ctx.strokeStyle = rgba('#ffffff', 0.22);
+  ctx.beginPath(); ctx.arc(hx + 1.5, hy + 1.5, 15.5, Math.PI * 0.95, Math.PI * 1.45); ctx.stroke();
+  ctx.restore();
   if (!back) drawFace(ctx, c, hx, hy);
   if (c.hood) {
     ctx.lineWidth = 5; ctx.strokeStyle = shade(c.shirt, -0.05);
@@ -388,8 +411,10 @@ function drawSide(ctx, c, sw, frame) {
     poly(ctx, [[23, 58], [42, 58], [43 + a * 4, 75], [22 + a * 6, 75]], checkPattern(ctx, c.pants, c.pants2 || '#fff'));
   }
   if (c.legStyle === 'shorts') rr(ctx, 23, 57, 19, 11, 4, c.pants);
+  if (c.bag) rr(ctx, 36, 36, 12, 22, 5, vgradBag(ctx, c.bag));
   torso(ctx, c, 'side', false);
   gamcha(ctx, c, 'side');
+  if (c.bag) line(ctx, 37, 36, 30, 52, shade(c.bag, -0.2), 2.6);
   limb(ctx, 31, 44, -a * 0.9, 7, 16, c.sleeve || c.shirt, 'hand', 3.6, c.skin);
   // head
   if (c.hairStyle === 'long' || c.hairStyle === 'bun') rr(ctx, 28, 18, 21, 30, 9, shade(c.hair, -0.12));
@@ -407,9 +432,12 @@ function drawSide(ctx, c, sw, frame) {
     rr(ctx, hx - 15, hy - 1, 10, 7, 3, '#121216', OUT, 1.5);
     line(ctx, hx - 5, hy + 1, hx + 6, hy, '#121216', 1.8);
   } else {
-    ell(ctx, hx - 8.5, hy + 2, 2.7, 4, '#ffffff', OUT, 1.3);
-    ell(ctx, hx - 9.6, hy + 2.8, 1.7, 2.6, c.eye || '#2a1a10', null);
-    ell(ctx, hx - 9, hy + 1.6, 0.8, 0.8, '#fff', null);
+    if (BLINK) { ctx.lineWidth = 1.5; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(hx - 11, hy + 2.5); ctx.quadraticCurveTo(hx - 8.5, hy + 4.5, hx - 6, hy + 2.5); ctx.stroke(); } else {
+      ell(ctx, hx - 8.5, hy + 2, 2.7, 4, '#ffffff', OUT, 1.3);
+      ell(ctx, hx - 9.6, hy + 2.8, 1.7, 2.6, c.eye || '#2a1a10', null);
+      ell(ctx, hx - 9.8, hy + 3.1, 0.9, 1.4, '#0b0705', null);
+      ell(ctx, hx - 9, hy + 1.6, 0.8, 0.8, '#fff', null);
+    }
     if (c.glasses) { ctx.lineWidth = 1.5; ctx.strokeStyle = '#3b3b45'; ctx.beginPath(); ctx.arc(hx - 8.5, hy + 2, 5, 0, Math.PI * 2); ctx.stroke(); line(ctx, hx - 3.5, hy + 1.5, hx + 5, hy + 1, '#3b3b45', 1.4); }
     const angry = c.mood === 'angry' || c.mood === 'determined';
     line(ctx, hx - 12, hy - 5 + (angry ? 1.2 : 0), hx - 6, hy - 6 - (angry ? 0.8 : 0), shade(c.hair, -0.2), 2);
@@ -462,16 +490,29 @@ export function makePersonSheet(scene, key, c) {
       }
     });
     ctx.save(); ctx.translate(0, 3 * FH); drawPerson(ctx, c, 'down', 0, 'sit'); ctx.restore();
+    BLINK = true;
+    ctx.save(); ctx.translate(FW, 3 * FH); drawPerson(ctx, c, 'down', 0, 'idle'); ctx.restore();
+    ctx.save(); ctx.translate(2 * FW, 3 * FH); drawPerson(ctx, c, 'side', 0, 'idle'); ctx.restore();
+    BLINK = false;
   });
+  if (tex.has('sit')) return tex; // repainted in place: frames + anims already exist
   DIRS.forEach((d, r) => {
     for (let f = 0; f < 4; f++) tex.add(`${d}_w${f}`, 0, f * FW, r * FH, FW, FH);
     for (let f = 0; f < 2; f++) tex.add(`${d}_i${f}`, 0, (4 + f) * FW, r * FH, FW, FH);
   });
   tex.add('sit', 0, 0, 3 * FH, FW, FH);
+  tex.add('down_b', 0, FW, 3 * FH, FW, FH);
+  tex.add('side_b', 0, 2 * FW, 3 * FH, FW, FH);
+  tex.add('up_b', 0, 4 * FW, 1 * FH, FW, FH); // nothing to blink from behind
   for (const d of DIRS) {
     scene.anims.create({ key: `${key}_walk_${d}`, frames: [0, 1, 2, 3].map((f) => ({ key, frame: `${d}_w${f}` })), frameRate: 9, repeat: -1 });
     scene.anims.create({ key: `${key}_run_${d}`, frames: [0, 1, 2, 3].map((f) => ({ key, frame: `${d}_w${f}` })), frameRate: 14, repeat: -1 });
-    scene.anims.create({ key: `${key}_idle_${d}`, frames: [0, 1].map((f) => ({ key, frame: `${d}_i${f}` })), frameRate: 1.6, repeat: -1 });
+    // breathe in, out, ... and blink now and then
+    scene.anims.create({ key: `${key}_idle_${d}`, frames: [
+      { key, frame: `${d}_i0`, duration: 620 }, { key, frame: `${d}_i1`, duration: 620 },
+      { key, frame: `${d}_i0`, duration: 520 }, { key, frame: `${d}_b`, duration: 110 },
+      { key, frame: `${d}_i0`, duration: 380 }, { key, frame: `${d}_i1`, duration: 620 },
+    ], frameRate: 10, repeat: -1 });
   }
   return tex;
 }

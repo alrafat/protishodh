@@ -1,9 +1,16 @@
 import Phaser from 'phaser';
-import { BN } from '../data/bn.js';
-import { T, niceButton } from '../ui/widgets.js';
-import { hasSave, loadGame, newGame } from '../systems/save.js';
+import { S } from '../data/text.js';
+import { T, niceButton, GOLD } from '../ui/widgets.js';
+import { buildSettings, textPanel } from '../ui/settingsPanel.js';
+import { SLOTS, slotInfo, loadGame, deleteSlot, deleteAll } from '../systems/save.js';
+import { MISSIONS, LEVELS } from '../data/missions.js';
 import { canvasTex, rng } from '../art/util.js';
-import { music, unlockAudio } from '../systems/audio.js';
+import { paintSlotFace } from '../art/player.js';
+import { tr, num, money, setLang } from '../i18n.js';
+import { settings } from '../systems/settings.js';
+import { listen } from '../systems/bus.js';
+import { music, unlockAudio, sfx } from '../systems/audio.js';
+import { fitCam, VW, VH, sp, R } from '../art/hd.js';
 
 // Painted dusk skyline: the town Raju has come to, glowing under a red sky.
 function paintBackdrop(scene) {
@@ -77,8 +84,11 @@ function paintBackdrop(scene) {
 export class Menu extends Phaser.Scene {
   constructor() { super('Menu'); }
 
+  init(data) { this.reopen = data?.reopen || null; }
+
   create() {
-    const { width: W, height: H } = this.scale;
+    fitCam(this);
+    const W = VW; const H = VH;
     paintBackdrop(this);
     this.add.image(0, 0, 'menu_bg').setOrigin(0);
 
@@ -100,7 +110,7 @@ export class Menu extends Phaser.Scene {
     const lg = this.add.image(lamp.x + 24, 690 - lamp.displayHeight + 14, 'glow').setScale(0.9).setTint(0xffb25e).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.7);
     this.tweens.add({ targets: lg, alpha: 0.45, duration: 120, yoyo: true, repeat: -1, repeatDelay: 2600 });
 
-    // Raju, seen from behind, looking at the city
+    // the hero, seen from behind, looking at the city
     const raju = this.add.image(W / 2, 700, 'p_raju', 'up_i0').setOrigin(0.5, 1).setScale(2.3);
     this.add.ellipse(W / 2, 698, 120, 22, 0x000000, 0.45).setDepth(-1);
     this.tweens.add({ targets: raju, scaleY: 2.33, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
@@ -109,11 +119,25 @@ export class Menu extends Phaser.Scene {
     this.add.particles(0, 0, 'dot', {
       x: { min: 0, max: W }, y: H + 10, lifespan: 7000, speedY: { min: -40, max: -90 }, speedX: { min: -12, max: 12 },
       scale: { start: 0.5, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: [0xffb74d, 0xff7043, 0xffd54f],
-      frequency: 140, blendMode: 'ADD',
+      frequency: settings.quality === 'low' ? 400 : 140, blendMode: 'ADD',
     });
 
-    // title
-    const title = T(this, W / 2, 128, BN.title, 132, '#ffffff', { fontStyle: 'bold', stroke: '#1a0505', strokeThickness: 12 }).setOrigin(0.5);
+    this.dim = this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setDepth(5).setVisible(false).setInteractive();
+    this.main = this.add.container(0, 0);
+    this.buildMain();
+
+    this.cameras.main.fadeIn(500);
+    const startMusic = () => { unlockAudio(); music('calm'); };
+    this.input.once('pointerdown', startMusic);
+    this.input.keyboard.once('keydown', startMusic);
+    listen(this, 'lang', () => this.time.delayedCall(10, () => this.scene.restart({ reopen: this.open_ })));
+    if (this.reopen) this.openPanel(this.reopen);
+  }
+
+  buildMain() {
+    const W = VW; const H = VH;
+    const m = this.main;
+    const title = T(this, W / 2, 128, S.title, settings.lang === 'en' ? 104 : 132, '#ffffff', { fontStyle: 'bold', stroke: '#1a0505', strokeThickness: 12 }).setOrigin(0.5);
     const grd = title.context.createLinearGradient(0, 0, 0, title.height);
     grd.addColorStop(0.25, '#fff3c4'); grd.addColorStop(0.6, '#ff9e3d'); grd.addColorStop(0.9, '#e0262b');
     title.setFill(grd);
@@ -121,33 +145,102 @@ export class Menu extends Phaser.Scene {
     title.setScale(0.6).setAlpha(0);
     this.tweens.add({ targets: title, scale: 1, alpha: 1, duration: 900, ease: 'Back.Out' });
     this.tweens.add({ targets: title, y: 136, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.InOut', delay: 900 });
-    const sub = T(this, W / 2, 238, BN.subtitle, 28, '#ffe0b2', { stroke: '#1a0505', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0);
+    const sub = T(this, W / 2, 238, S.subtitle, 28, '#ffe0b2', { stroke: '#1a0505', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: sub, alpha: 1, duration: 800, delay: 600 });
+    m.add([title, sub]);
 
-    // buttons
-    const saved = hasSave();
-    let confirm = false;
-    const go = (fn) => { this.cameras.main.fadeOut(350); this.cameras.main.once('camerafadeoutcomplete', fn); };
-    const newBtn = niceButton(this, W / 2, saved ? 420 : 380, 360, 72, BN.newGame, () => {
-      if (saved && !confirm) {
-        confirm = true;
-        newBtn.label.setText(BN.confirmNew).setFontSize(19);
-        return;
+    const play = niceButton(this, W / 2, 340, 360, 78, S.play, () => this.openPanel('slots'), 0xc62828, 34);
+    this.tweens.add({ targets: play, scale: 1.04, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    m.add(play);
+    m.add(niceButton(this, W / 2 - 190, 430, 175, 58, S.settings, () => this.openPanel('settings'), 0x455a64, 21));
+    m.add(niceButton(this, W / 2, 430, 175, 58, S.howTo, () => this.openPanel('how'), 0x455a64, 19));
+    m.add(niceButton(this, W / 2 + 190, 430, 175, 58, S.credits, () => this.openPanel('credits'), 0x455a64, 21));
+    // quick language switch
+    m.add(niceButton(this, W - 90, 40, 140, 48, settings.lang === 'bn' ? 'English' : 'বাংলা', () => setLang(settings.lang === 'bn' ? 'en' : 'bn'), 0x1565c0, 20));
+    m.add(T(this, W - 16, H - 10, S.version, 16, '#ffffff77').setOrigin(1, 1));
+  }
+
+  openPanel(kind) {
+    this.closePanel();
+    this.open_ = kind;
+    this.main.setVisible(false);
+    this.dim.setVisible(true);
+    const done = () => this.closePanel();
+    if (kind === 'settings') {
+      this.panel_ = buildSettings(this, {
+        onClose: done,
+        onRebuild: (n) => { this.panel_ = n; },
+        extra: [{ label: S.resetAll, color: 0xb71c1c, confirm: S.resetSure, onClick: (c) => { deleteAll(); c.destroy(); done(); sfx.wrong(); } }],
+      });
+    } else if (kind === 'how') this.panel_ = textPanel(this, S.howTo, tr(S.howToText), done, 20);
+    else if (kind === 'credits') this.panel_ = textPanel(this, S.credits, tr(S.creditsText), done, 26);
+    else if (kind === 'slots') this.panel_ = this.slotsPanel();
+    this.panel_?.setDepth(10);
+  }
+
+  closePanel() {
+    if (this.panel_?.active) this.panel_.destroy();
+    this.panel_ = null;
+    this.open_ = null;
+    this.main.setVisible(true);
+    this.dim.setVisible(false);
+  }
+
+  slotsPanel() {
+    const c = this.add.container(640, 360);
+    c.add(T(this, 0, -300, S.whoPlays, 48, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 8 }).setOrigin(0.5));
+    SLOTS.forEach((n, i) => {
+      const x = (i - 1) * 360;
+      const info = slotInfo(n);
+      const card = this.add.container(x, 10);
+      const g = this.add.graphics();
+      g.fillStyle(0x000000, 0.4).fillRoundedRect(-160 + 6, -210 + 8, 320, 420, 22);
+      g.fillStyle(0x15121f, 0.95).fillRoundedRect(-160, -210, 320, 420, 22);
+      g.lineStyle(4, info ? GOLD : 0x6d6680, 1).strokeRoundedRect(-160, -210, 320, 420, 22);
+      card.add(g);
+      if (info) {
+        paintSlotFace(this, `slotface${n}`, info.look);
+        card.add(this.add.image(0, -110, `slotface${n}`).setScale(0.8));
+        card.add(T(this, 0, 2, info.name, 34, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5));
+        let lv = 1;
+        LEVELS.forEach((need, k) => { if (info.xp >= need) lv = k + 1; });
+        const mis = MISSIONS[info.mission];
+        card.add(T(this, 0, 48, `${tr(S.level, { n: num(lv) })} · ${tr(S.dayN, { n: num(info.day) })}`, 20, '#80deea').setOrigin(0.5));
+        card.add(T(this, 0, 80, mis?.ready ? `${tr(S.missionN, { n: num(mis.num) })}: ${tr(mis.title)}` : tr(S.allDone), 19, '#ffe0b2', { align: 'center', wordWrap: { width: 290 } }).setOrigin(0.5));
+        card.add(this.add.image(-60, 120, 'icon_coin').setScale(0.6));
+        card.add(T(this, -40, 120, money(info.money), 22, '#ffd54f', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+        card.add(niceButton(this, 0, 174, 260, 54, S.play, () => this.startSlot(n), 0x2e7d32, 24));
+        // delete (tap twice)
+        let armed = false;
+        const del = T(this, 140, -192, '🗑', 24, '#ff8a80').setOrigin(0.5).setInteractive({ useHandCursor: true });
+        const delTip = T(this, 0, -232, '', 18, '#ff8a80', { fontStyle: 'bold', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5);
+        del.on('pointerdown', () => {
+          if (!armed) { armed = true; delTip.setText(tr(S.deleteSure)); sfx.wrong(); return; }
+          deleteSlot(n); this.openPanel('slots');
+        });
+        card.add([del, delTip]);
+      } else {
+        card.add(T(this, 0, -110, '?', 120, '#6d6680', { fontStyle: 'bold' }).setOrigin(0.5));
+        card.add(T(this, 0, 10, S.emptySlot, 28, '#9e97b0').setOrigin(0.5));
+        card.add(niceButton(this, 0, 150, 260, 64, S.newPlayer, () => this.go(() => this.scene.start('CreatePlayer', { slot: n })), 0xc62828, 22));
       }
-      newGame();
-      go(() => this.scene.start('Story'));
-    }, 0xc62828, 28);
-    if (saved) {
-      niceButton(this, W / 2, 336, 360, 72, BN.continueGame, () => {
-        loadGame();
-        go(() => this.scene.start('Town'));
-      }, 0x2e7d32, 28);
-    }
-    T(this, W - 16, H - 10, 'v০.২', 16, '#ffffff55').setOrigin(1, 1);
+      card.setAlpha(0).setY(60);
+      this.tweens.add({ targets: card, alpha: 1, y: 10, duration: 300, delay: i * 90, ease: 'Back.Out' });
+      c.add(card);
+    });
+    c.add(niceButton(this, 0, 290, 220, 56, S.back, () => this.closePanel(), 0x616161, 22));
+    return c;
+  }
 
-    this.cameras.main.fadeIn(500);
-    const startMusic = () => { unlockAudio(); music('calm'); };
-    this.input.once('pointerdown', startMusic);
-    this.input.keyboard.once('keydown', startMusic);
+  startSlot(n) {
+    loadGame(n);
+    this.go(() => this.scene.start('Town'));
+  }
+
+  go(fn) {
+    if (this.going) return;
+    this.going = true;
+    this.cameras.main.fadeOut(350);
+    this.cameras.main.once('camerafadeoutcomplete', fn);
   }
 }

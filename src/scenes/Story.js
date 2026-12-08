@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
-import { BN } from '../data/bn.js';
+import { S } from '../data/text.js';
+import { tr } from '../i18n.js';
 import { T, niceButton } from '../ui/widgets.js';
 import { canvasTex } from '../art/util.js';
 import { sfx, music, unlockAudio } from '../systems/audio.js';
+import { fitCam, VW, VH, sp, R } from '../art/hd.js';
 
 // One mood per intro card: [sky top, sky horizon, ground, glow colour]
 const MOODS = [
@@ -44,7 +46,8 @@ export class Story extends Phaser.Scene {
   constructor() { super('Story'); }
 
   create() {
-    const { width: W, height: H } = this.scale;
+    fitCam(this);
+    const W = VW; const H = VH;
     MOODS.forEach((m, i) => paintMood(this, i, m));
     this.bgA = this.add.image(0, 0, 'story_bg0').setOrigin(0);
     this.bgB = this.add.image(0, 0, 'story_bg0').setOrigin(0).setAlpha(0);
@@ -54,17 +57,17 @@ export class Story extends Phaser.Scene {
       x: { min: 0, max: W }, y: H + 10, lifespan: 6000, speedY: { min: -50, max: -110 }, speedX: { min: -20, max: 20 },
       scale: { start: 0.45, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: [0xffb74d, 0xff7043], frequency: 160, blendMode: 'ADD',
     });
-    this.raju = this.add.image(-80, 560, 'p_raju', 'side_w0').setOrigin(0.5, 1).setScale(1.6).setTint(0x000000).setAlpha(0).setFlipX(true);
+    this.raju = this.add.image(-80, 560, 'p_player', 'side_w0').setOrigin(0.5, 1).setScale(1.6).setTint(0x000000).setAlpha(0).setFlipX(true);
 
     // text band
     const band = this.add.graphics();
     band.fillStyle(0x000000, 0.55).fillRect(0, 150, W, 200);
     band.fillStyle(0xff5252, 0.8).fillRect(0, 150, W, 3).fillRect(0, 347, W, 3);
     this.txt = T(this, W / 2, 250, '', 36, '#fff8ee', { align: 'center', wordWrap: { width: 1080 }, lineSpacing: 14, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5);
-    this.dots = BN.intro.map((_, i) => this.add.circle(W / 2 - (BN.intro.length - 1) * 14 + i * 28, 385, 6, 0xffffff, 0.3));
-    this.hint = T(this, W / 2, H - 50, BN.tapToContinue, 20, '#ffffffaa').setOrigin(0.5);
+    this.dots = S.intro.map((_, i) => this.add.circle(W / 2 - (S.intro.length - 1) * 14 + i * 28, 385, 6, 0xffffff, 0.3));
+    this.hint = T(this, W / 2, H - 50, S.tapToContinue, 20, '#ffffffaa').setOrigin(0.5);
     this.tweens.add({ targets: this.hint, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
-    niceButton(this, W - 110, 50, 170, 54, BN.skip, () => this.finish(), 0x424242, 22);
+    niceButton(this, W - 110, 50, 170, 54, S.skip, () => this.finish(), 0x424242, 22);
 
     this.i = -1;
     const next = () => { unlockAudio(); this.next(); };
@@ -81,7 +84,7 @@ export class Story extends Phaser.Scene {
       this.typer.remove(); this.typer = null; this.txt.setText(this.full); return;
     }
     this.i++;
-    if (this.i >= BN.intro.length) { this.showTitle(); return; }
+    if (this.i >= S.intro.length) { this.showTitle(); return; }
     const i = this.i;
     // cross-fade the mood
     this.bgB.setTexture(`story_bg${i}`).setAlpha(0);
@@ -93,7 +96,7 @@ export class Story extends Phaser.Scene {
       this.raju.setAlpha(1).setX(-80);
       this.tweens.add({ targets: this.raju, x: 700, duration: 5200, ease: 'Sine.Out' });
     }
-    this.full = BN.intro[i];
+    this.full = tr(S.intro[i]);
     const chars = [...this.full];
     let n = 0;
     this.txt.setText('');
@@ -108,7 +111,7 @@ export class Story extends Phaser.Scene {
     this.titleShown = true;
     this.txt.setVisible(false);
     sfx.missionStart();
-    const t = T(this, 640, 250, BN.title, 140, '#ff5252', { fontStyle: 'bold', stroke: '#000', strokeThickness: 12 })
+    const t = T(this, 640, 250, S.title, 140, '#ff5252', { fontStyle: 'bold', stroke: '#000', strokeThickness: 12 })
       .setOrigin(0.5).setAlpha(0).setScale(1.6);
     this.tweens.add({ targets: t, alpha: 1, scale: 1, duration: 600, ease: 'Back.Out', onComplete: () => this.cameras.main.shake(250, 0.008) });
     this.time.delayedCall(2000, () => this.finish());

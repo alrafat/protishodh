@@ -110,8 +110,11 @@ export class Actor {
   }
 
   destroy() {
+    Actor.all.delete(this);
     if (this.tween) this.tween.stop();
     if (this.bubble) this.bubble.destroy();
     this.spr.destroy();
   }
 }
+// every living actor (traffic stops for the ones standing on the road)
+Actor.all = new Set();
