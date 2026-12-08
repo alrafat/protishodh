@@ -8,7 +8,7 @@ import { state, ui, saveGame } from '../systems/save.js';
 import { sfx } from '../systems/audio.js';
 import { currentStep } from '../systems/missions.js';
 import { darknessAt } from '../world/Lighting.js';
-import { fitCam, VW, VH, sp, R } from '../art/hd.js';
+import { fitCam, VW, VH, sp, R, BW, OX, cover, fullRect } from '../art/hd.js';
 
 function paintRoom(scene) {
   canvasTex(scene, 'home_bg', 1280, 720, (ctx) => {
@@ -47,14 +47,14 @@ export class Home extends Phaser.Scene {
 
   create() {
     fitCam(this);
-    const W = VW; const H = VH;
+    const W = BW; const H = VH;
     paintRoom(this);
     // sky behind the window: day or night
     const dark = darknessAt(state.clock);
     this.add.rectangle(540, 90, 200, 160, dark > 0.3 ? 0x101a3a : 0x8fd3ff).setOrigin(0);
     if (dark > 0.3) { for (let i = 0; i < 12; i++) this.add.circle(550 + Math.random() * 180, 100 + Math.random() * 140, 1.5, 0xffffff); this.add.circle(700, 120, 14, 0xfff8e1); }
     else { this.add.circle(580, 130, 22, 0xfff176); this.add.ellipse(680, 200, 90, 30, 0xffffff, 0.9); }
-    this.add.image(0, 0, 'home_bg').setOrigin(0);
+    cover(this.add.image(0, 0, 'home_bg'));
     if (!this.textures.exists('home_bed')) this.paintFurniture();
 
     const bulb = this.add.circle(640, 46, 12, 0xfff59d);

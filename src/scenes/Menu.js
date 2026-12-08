@@ -10,7 +10,7 @@ import { tr, num, money, setLang } from '../i18n.js';
 import { settings } from '../systems/settings.js';
 import { listen } from '../systems/bus.js';
 import { music, unlockAudio, sfx } from '../systems/audio.js';
-import { fitCam, VW, VH, sp, R } from '../art/hd.js';
+import { fitCam, VW, VH, sp, R, BW, OX, cover, fullRect } from '../art/hd.js';
 
 // Painted dusk skyline: the town Raju has come to, glowing under a red sky.
 function paintBackdrop(scene) {
@@ -88,9 +88,9 @@ export class Menu extends Phaser.Scene {
 
   create() {
     fitCam(this);
-    const W = VW; const H = VH;
+    const W = BW; const H = VH;
     paintBackdrop(this);
-    this.add.image(0, 0, 'menu_bg').setOrigin(0);
+    cover(this.add.image(0, 0, 'menu_bg'));
 
     // crows drifting across the sky
     for (let i = 0; i < 4; i++) {
@@ -122,7 +122,7 @@ export class Menu extends Phaser.Scene {
       frequency: settings.quality === 'low' ? 400 : 140, blendMode: 'ADD',
     });
 
-    this.dim = this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setDepth(5).setVisible(false).setInteractive();
+    this.dim = fullRect(this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0)).setDepth(5).setVisible(false).setInteractive();
     this.main = this.add.container(0, 0);
     this.buildMain();
 
@@ -135,7 +135,7 @@ export class Menu extends Phaser.Scene {
   }
 
   buildMain() {
-    const W = VW; const H = VH;
+    const W = BW; const H = VH;
     const m = this.main;
     const title = T(this, W / 2, 128, S.title, settings.lang === 'en' ? 104 : 132, '#ffffff', { fontStyle: 'bold', stroke: '#1a0505', strokeThickness: 12 }).setOrigin(0.5);
     const grd = title.context.createLinearGradient(0, 0, 0, title.height);

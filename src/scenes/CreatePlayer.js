@@ -7,7 +7,7 @@ import { tr } from '../i18n.js';
 import { repaintPlayer } from '../art/player.js';
 import { newGame } from '../systems/save.js';
 import { sfx, music, unlockAudio } from '../systems/audio.js';
-import { fitCam, VW, VH, sp, R } from '../art/hd.js';
+import { fitCam, VW, VH, sp, R, BW, OX, cover, fullRect } from '../art/hd.js';
 
 // Names: letters (any script), digits, spaces. 1–14 characters.
 export function cleanName(raw) {
@@ -23,9 +23,9 @@ export class CreatePlayer extends Phaser.Scene {
 
   create() {
     fitCam(this);
-    const W = VW; const H = VH;
-    this.add.image(0, 0, 'menu_bg').setOrigin(0).setTint(0x6a6a80);
-    this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.45).setOrigin(0);
+    const W = BW; const H = VH;
+    cover(this.add.image(0, 0, 'menu_bg')).setTint(0x6a6a80);
+    fullRect(this.add.rectangle(0, 0, W, H, 0x0b0b16, 0.45).setOrigin(0));
     this.look = { shirtStyle: 'jacket', legStyle: 'pants' };
     repaintPlayer(this, this.look);
 

@@ -21,7 +21,7 @@ import {
 import { startNextMission, currentMission } from '../systems/missions.js';
 import { VEHICLES, SHOP_VEHICLES, fareFor, taxiFare } from '../world/Rides.js';
 import { roadDistance } from '../world/Roads.js';
-import { fitCam, VW, VH, sp, R } from '../art/hd.js';
+import { fitCam, VW, VH, sp, R, fullRect } from '../art/hd.js';
 
 const W = 1280;
 const H = 720;
@@ -35,7 +35,7 @@ export class UI extends Phaser.Scene {
     this.queue = [];
     this.cart = {};
 
-    this.blocker = this.add.rectangle(0, 0, W, H, 0x000000, 0.35).setOrigin(0).setInteractive().setVisible(false);
+    this.blocker = fullRect(this.add.rectangle(0, 0, W, H, 0x000000, 0.35).setOrigin(0)).setInteractive().setVisible(false);
     this.blocker.input.enabled = false;
     this.blocker.on('pointerdown', () => { if (this.mode === 'dialog') this.advance(); });
 

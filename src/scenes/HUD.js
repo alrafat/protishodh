@@ -44,7 +44,7 @@ export class HUD extends Phaser.Scene {
   constructor() { super('HUD'); }
 
   create() {
-    fitCam(this);
+    fitCam(this, true);
     const W = VW; const H = VH;
     this.town = this.scene.get('Town');
     this.touch = wantsTouchUI(this.game);
@@ -526,8 +526,8 @@ export class HUD extends Phaser.Scene {
     const W = VW; const H = VH;
     this.input.addPointer(2);
     this.touchRoot = this.add.container(0, 0);
-    const R = 72;
-    const rest = { x: 170, y: H - 170 };
+    const R = 80;
+    const rest = { x: 190, y: H - 180 };
     const base = this.add.circle(rest.x, rest.y, R, 0xffffff, 0.14).setStrokeStyle(4, 0xffffff, 0.45).setVisible(joy);
     const thumb = this.add.circle(rest.x, rest.y, 34, 0xffffff, 0.5).setVisible(joy);
     this.actionBtn = this.add.container(W - 140, H - 150);
@@ -538,7 +538,7 @@ export class HUD extends Phaser.Scene {
     this.touchRoot.add([base, thumb, this.actionBtn, this.runBtn]);
     let joyId = null;
     let runId = null;
-    const reset = () => { joyId = null; pad.x = 0; pad.y = 0; base.setPosition(rest.x, rest.y); thumb.setPosition(rest.x, rest.y); };
+    const reset = () => { joyId = null; pad.x = 0; pad.y = 0; base.setPosition(rest.x, rest.y).setAlpha(0.7); thumb.setPosition(rest.x, rest.y).setAlpha(0.7); };
     this.input.on('pointerdown', (p0) => {
       const p = { ...sp(p0), id: p0.id, set hudUsed(v) { p0.hudUsed = v; } };
       if (ui.open || ui.cine || !this.touchRoot.visible) return;
@@ -554,16 +554,35 @@ export class HUD extends Phaser.Scene {
         runId = p.id; this.runBtn.setScale(0.9); bus.emit('input:run', true); return;
       }
       // joystick only from the lower-left corner, so the rest of the screen can tap-to-walk and drag the camera
-      if (joy && joyId === null && !ui.counter && p.x < W * 0.33 && p.y > H * 0.45) { p.hudUsed = true; joyId = p.id; base.setPosition(p.x, p.y); thumb.setPosition(p.x, p.y); }
+      // the whole left side of the screen (below the cards) starts the stick
+      if (joy && joyId === null && !ui.counter && !p0.hudUsed && p.x < W * 0.42 && p.y > H * 0.36) {
+        p.hudUsed = true; joyId = p.id;
+        base.setPosition(Phaser.Math.Clamp(p.x, R + 10, W * 0.42), Phaser.Math.Clamp(p.y, H * 0.36, H - R - 10));
+        thumb.setPosition(p.x, p.y);
+        base.setAlpha(1); thumb.setAlpha(1);
+        stick(p);
+      }
     });
-    this.input.on('pointermove', (p0) => {
-      const p = { ...sp(p0), id: p0.id };
-      if (p.id !== joyId) return;
-      const dx = p.x - base.x; const dy = p.y - base.y;
-      const d = Math.min(R, Math.hypot(dx, dy)); const a = Math.atan2(dy, dx);
-      thumb.setPosition(base.x + Math.cos(a) * d, base.y + Math.sin(a) * d);
-      const k = d < 10 ? 0 : d / R;
+    // floating stick: if the thumb goes past the ring, the ring slides after it,
+    // so a long drag never gets "stuck" and turning back answers at once
+    const stick = (p) => {
+      let dx = p.x - base.x; let dy = p.y - base.y;
+      let dist = Math.hypot(dx, dy);
+      if (dist > R) {
+        base.setPosition(p.x - (dx / dist) * R, p.y - (dy / dist) * R);
+        dx = p.x - base.x; dy = p.y - base.y; dist = R;
+      }
+      thumb.setPosition(base.x + dx, base.y + dy);
+      // small dead zone, full speed well before the edge
+      const k = dist < 8 ? 0 : Math.min(1, (dist - 8) / (R * 0.7));
+      const a = Math.atan2(dy, dx);
       pad.x = Math.cos(a) * k; pad.y = Math.sin(a) * k;
+    };
+    this.input.on('pointermove', (p0) => {
+      if (p0.id !== joyId) return;
+      // a touch that ended without an "up" (e.g. it slid off the screen edge) must not keep walking
+      if (!p0.isDown) { reset(); return; }
+      stick({ ...sp(p0), id: p0.id });
     });
     const up = (p) => {
       if (p.id === joyId) reset();

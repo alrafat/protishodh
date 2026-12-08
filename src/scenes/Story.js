@@ -4,7 +4,7 @@ import { tr } from '../i18n.js';
 import { T, niceButton } from '../ui/widgets.js';
 import { canvasTex } from '../art/util.js';
 import { sfx, music, unlockAudio } from '../systems/audio.js';
-import { fitCam, VW, VH, sp, R } from '../art/hd.js';
+import { fitCam, VW, VH, sp, R, BW, OX, cover, fullRect } from '../art/hd.js';
 
 // One mood per intro card: [sky top, sky horizon, ground, glow colour]
 const MOODS = [
@@ -47,10 +47,10 @@ export class Story extends Phaser.Scene {
 
   create() {
     fitCam(this);
-    const W = VW; const H = VH;
+    const W = BW; const H = VH;
     MOODS.forEach((m, i) => paintMood(this, i, m));
-    this.bgA = this.add.image(0, 0, 'story_bg0').setOrigin(0);
-    this.bgB = this.add.image(0, 0, 'story_bg0').setOrigin(0).setAlpha(0);
+    this.bgA = cover(this.add.image(0, 0, 'story_bg0'));
+    this.bgB = cover(this.add.image(0, 0, 'story_bg0')).setAlpha(0);
     this.glow = this.add.image(640, 520, 'glow').setScale(4, 1.4).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5);
     this.tweens.add({ targets: this.glow, alpha: 0.3, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.embers = this.add.particles(0, 0, 'dot', {
